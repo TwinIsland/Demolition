@@ -100,6 +100,9 @@ export const EN_MESSAGES: Readonly<Record<string, string>> = {
     "Everyone starts oversized: far more health, power and blast range, faster upgrades, and health that regenerates out of combat.",
   "为获得最佳体验，请放大窗口": "For the best experience, use a larger window",
   请把设备横过来: "Turn your device sideways",
+  "想要全屏游玩？": "Want to play full screen?",
+  "点浏览器的“分享”按钮，选择“添加到主屏幕”，再从主屏幕图标打开。":
+    "Tap the browser's Share button, choose “Add to Home Screen”, then open the game from its icon.",
   "爆破前线在横屏下游玩：左手摇杆移动，右手拖动转视角。":
     "Demolition Front plays in landscape: the left thumb walks, the right thumb drags the view.",
   点选物品购买: "Tap an item to buy it",

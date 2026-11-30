@@ -2,10 +2,7 @@ import { t } from "../i18n";
 import { bindings } from "../input/bindings";
 import { query } from "./dom";
 import { icon } from "./icons";
-import { TOUCH } from "../input/touch";
-
-/** `ScreenOrientation.lock` is missing from the DOM typings and from some browsers. */
-type OrientationLock = ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
+import { TOUCH, enterFullscreen } from "../input/touch";
 
 /** Always-visible controls in the top-right corner: settings, fullscreen, sound, help and pause. */
 export class TopBar {
@@ -51,11 +48,8 @@ export class TopBar {
     this.fullscreenPending = true;
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else {
-        await document.documentElement.requestFullscreen();
-        // A phone that went full screen is held sideways from then on. Not every browser can.
-        if (TOUCH) await (screen.orientation as OrientationLock).lock?.("landscape").catch(() => {});
-      }
+      else if (TOUCH) await enterFullscreen();
+      else await document.documentElement.requestFullscreen();
     } catch {
       this.fullscreenButton.title = t("无法切换全屏");
     } finally {
