@@ -579,6 +579,17 @@ export const STORY_EN: Readonly<Record<string, string>> = {
   "……没关系。这次比上次多活了几秒。": "...It's fine. You lasted a few seconds longer than last time.",
   "才不是在安慰你！是在陈述数据！": "I'm not comforting you! I'm stating data!",
   "正在关机。97%。": "Shutting down. 97%.",
+  // The showdown film: what he says happened in the last second of the fight
+  炸: "BOOM",
+  ゴ: "ゴ",
+  "弹窗：关不掉的程序，是不会结束——": "Pop-up: A program that can't be closed never en—",
+  "零：你的下一句话是「我关一个冒两个」！": 'Zero: Your next line is "Close one, get two"!',
+  "弹窗：我关一个冒两个！": "Pop-up: Close one, get two!",
+  "弹窗：……哈！？": "Pop-up: ...HUH!?",
+  "零：真正的爆破手，从不回头看爆炸。": "Zero: A true sapper never looks back at the blast.",
+  "系统：三个程序已停止响应。": "System: Three programs have stopped responding.",
+  "露露：……你刚才明明只丢了一颗。": "Lulu: ...You threw exactly one bomb just now.",
+  "（并没有。马上继续。）": "(It is not. Carrying on.)",
   "打击器还能用一次。按下去，你就再升一维，回你原来的地方。":
     "The Striker has one use left. Press it and you go up one more dimension, back to where you came from.",
   "那你呢？": "And you?",

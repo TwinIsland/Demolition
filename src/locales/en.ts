@@ -31,6 +31,7 @@ export const EN_MESSAGES: Readonly<Record<string, string>> = {
   示例对手登场: "Enter the sample opponent",
   "状态栏，打开": "Status, open",
   最终形态: "Final form",
+  "吾之回忆：最后一秒": "As Zero remembers it: the last second",
   世界的最后一块: "The last piece of the world",
   清晨的窗: "The window in the morning",
   留下的那个傍晚: "The evening he stayed",

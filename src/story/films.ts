@@ -42,6 +42,13 @@ export const FILMS = [
     checkpoints: ["act4-done"],
   },
   { id: "final-form", act: 5, title: "最终形态", cover: SHUTDOWN_ART.kings, checkpoints: ["act5-done"] },
+  {
+    id: "showdown",
+    act: 5,
+    title: "吾之回忆：最后一秒",
+    cover: SHUTDOWN_ART.kings,
+    checkpoints: ["act5-done"],
+  },
   { id: "farewell", act: 5, title: "世界的最后一块", cover: SHUTDOWN_ART.wall, checkpoints: ["act5-done"] },
   { id: "pull-out", act: 5, title: "回去", cover: SHUTDOWN_ART.home, ending: "home" },
   { id: "window-morning", act: 5, title: "清晨的窗", cover: SHUTDOWN_ART.home, ending: "home" },

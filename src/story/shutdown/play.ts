@@ -26,6 +26,7 @@ import type { Film } from "./kit";
 import { ShutdownSky } from "./sky";
 import { playEvening, type Evening } from "../cutscenes/evening";
 import { playFarewell, type Farewell, type FarewellShot } from "../cutscenes/farewell";
+import { playShowdown } from "../cutscenes/showdown";
 import { reachEnding, type Ending } from "./unlocks";
 
 type Script = typeof SHUTDOWN_SCRIPT;
@@ -423,6 +424,11 @@ export function playShutdown(
           const retries = lines.retries;
           return (await d.talk(retries[attempt % retries.length])) ? "lost" : undefined;
         }
+        // All three are down. Before the quiet, the last second of it once more, the way he
+        // will be telling it: laid over the match, with the fight's music still going.
+        if (!(await d.seconds(0.9))) return;
+        seeFilm("showdown");
+        if (!(await screen(playShowdown(stage.overlay(), (name) => stage.host.cue(name))))) return;
         // 97%: the bar stops one step short, and it is quiet for the first time since it started.
         sky.percent = 97;
         stage.host.silence();
