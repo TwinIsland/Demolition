@@ -718,16 +718,7 @@ export const STORY_EN: Readonly<Record<string, string>> = {
   "正在关机。请勿关闭电源。": "Shutting down. Do not turn off the power.",
   "更新中。请勿关闭电源。": "Updating. Do not turn off the power.",
   // Credits
-  结局: "Ending",
-  "「……饭还行。」": '"...Food\'s alright."',
-  "「按 [空格] 放炸药。」": '"Press [Space] to plant a bomb."',
-  本名小明: "Real name: Xiaoming",
-  "引导精灵，运行三百年（三百万 tick）":
-    "Tutorial fairy, three hundred years of uptime (three million ticks)",
   妈妈: "Mom",
-  只闻其声: "Voice only",
-  "蓝屏 · 弹窗 · 杀毒（一共三个）": "Blue Screen · Pop-up · Antivirus (all three)",
-  旁白: "Narrator",
   "电动少女 (8-Bit Remix)": "电动少女 (8-Bit Remix)",
   黒魔: "黒魔",
   献花の番人: "献花の番人",

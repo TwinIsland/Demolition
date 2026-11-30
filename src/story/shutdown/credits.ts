@@ -3,6 +3,7 @@ import { STAFF } from "../../ui/credits-data";
 import type { Stage } from "../stage";
 import { ENDING_SKINS, type Ending } from "./unlocks";
 import { unlockIllustration } from "../gallery";
+import { LULU_PORTRAITS, STORY_SKINS, ZERO_PORTRAITS, ZHANGSAN_PORTRAITS } from "../assets";
 
 export interface Roll {
   /** Resolves true when the roll has run out, false if it was disposed first. */
@@ -17,17 +18,15 @@ export interface Roll {
 const SPEED = 0.085;
 const HOLD_MS = 4200;
 
-const ENDINGS: Record<Ending, { name: string; last: string }> = {
-  home: { name: "结局　回去", last: "「……饭还行。」" },
-  stay: { name: "结局　留下", last: "「按 [空格] 放炸药。」" },
-};
-const CAST: readonly [string, string][] = [
-  ["零", "本名小明"],
-  ["露露", "引导精灵，运行三百年（三百万 tick）"],
-  ["妈妈", "只闻其声"],
-  ["张三", "SAMPLE"],
-  ["四天王", "蓝屏 · 弹窗 · 杀毒（一共三个）"],
-  ["旁白", ""],
+/** Who appeared, with a face where the story has one: a dialogue portrait, or the head of a skin. */
+const CAST: readonly { name: string; portrait?: string; skin?: string }[] = [
+  { name: "零", portrait: ZERO_PORTRAITS.sincere },
+  { name: "露露", portrait: LULU_PORTRAITS.impressed },
+  { name: "张三", portrait: ZHANGSAN_PORTRAITS.smile },
+  { name: "蓝屏", skin: STORY_SKINS["story-bluescreen"] },
+  { name: "弹窗", skin: STORY_SKINS["story-popup"] },
+  { name: "杀毒", skin: STORY_SKINS["story-antivirus"] },
+  { name: "妈妈" },
 ];
 const MUSIC: readonly [string, string][] = [
   ["电动少女 (8-Bit Remix)", "Chinese Football"],
@@ -45,6 +44,16 @@ const block = (title: string, rows: readonly (readonly [string, string])[]) => `
       ([left, right]) => `<p><b>${escape(t(left))}</b>${right ? `<span>${escape(t(right))}</span>` : ""}</p>`,
     )
     .join("")}</section>`;
+const face = (member: (typeof CAST)[number]) =>
+  member.portrait
+    ? `<img class="credits-face" alt="" src="${member.portrait}" />`
+    : member.skin
+      ? `<i class="credits-face" style="--skin: url('${member.skin}')"></i>`
+      : `<i class="credits-face"></i>`;
+const cast = () => `
+  <section class="credits-cast"><h3>${t("登场")}</h3>${CAST.map(
+    (member) => `<p>${face(member)}<b>${escape(t(member.name))}</b></p>`,
+  ).join("")}</section>`;
 
 /**
  * The story's own credits: its cast and its songs rolling up over the ending's last picture,
@@ -65,8 +74,7 @@ export function rollCredits(
     ${backdrop ? `<img alt="" src="${backdrop}" />` : ""}
     <div class="credits-shade"></div>
     <div class="credits-column">
-      <header><small>${t(ENDINGS[ending].name)}</small><h2>${t(ENDINGS[ending].last)}</h2></header>
-      ${block("登场", CAST)}
+      ${cast()}
       ${block("音乐", MUSIC)}
       ${block(
         "制作",
