@@ -12,6 +12,7 @@ import { playFarewell, type FarewellShot } from "./cutscenes/farewell";
 import { playIntroCard } from "./cutscenes/intro-card";
 import { playLanding } from "./cutscenes/landing";
 import { playRelicDrop } from "./cutscenes/relic-drop";
+import { playShowdown } from "./cutscenes/showdown";
 import { playStare } from "./cutscenes/stare";
 import { playStatusQueue } from "./cutscenes/status-queue";
 import { playWindow } from "./cutscenes/window";
@@ -237,6 +238,14 @@ const SCRIPTS: Record<Exclude<FilmId, "ascension">, Script> = {
     return stage.talk(
       shutdown.risen.map((line) => ({ ...line, text: line.text.replace("{name}", last.name) })),
     );
+  },
+  // The fight as he remembers winning it. The fight's music is still up when it plays.
+  showdown: async ({ stage, show }) => {
+    stage.host.music("shutdown");
+    if (!(await stage.wait(600))) return false;
+    await show(playShowdown(stage.overlay(), (name) => stage.host.cue(name))).done;
+    stage.host.silence();
+    return true;
   },
   farewell: async ({ stage, show, fade }) => {
     const said = shutdown.farewell;
