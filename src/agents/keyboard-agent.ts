@@ -148,7 +148,11 @@ export class KeyboardAgent implements PlayerAgent {
     document.addEventListener(
       "pointerlockchange",
       () => {
-        if (document.pointerLockElement === canvas) this.cancelLock();
+        if (document.pointerLockElement !== canvas) return;
+        this.cancelLock();
+        // A request cannot be withdrawn: one still in flight when control was taken away (a dialog
+        // opened in the same tick) is granted afterwards and would leave that dialog with no cursor.
+        if (!this.enabled) document.exitPointerLock();
       },
       { signal },
     );
