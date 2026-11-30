@@ -4,20 +4,34 @@ import { bombGuideColor, bombWarning } from "../core/bomb-warning";
 import type { GameSnapshot, Player } from "../core/types";
 import { world } from "./arena";
 
+/** Bombs lit at once. Every lamp is paid for by every lit pixel of the scene, shining or not. */
+const LAMPS = 2;
+
 /** Constant light count avoids recompiling every PBR material when bombs spawn. */
 export class BombLights {
-  readonly lights = Array.from({ length: 4 }, () => {
+  readonly lights = Array.from({ length: LAMPS }, () => {
     const light = new THREE.PointLight("#ff281b", 0, 2.8);
     light.castShadow = false;
     return light;
   });
+  /** The nearest bombs of the frame, closest first, and how far each is (squared). */
+  private nearest: (GameSnapshot["bombs"][number] | undefined)[] = [];
+  private distances: number[] = [];
   constructor(scene: THREE.Scene) {
     scene.add(...this.lights);
   }
   update(state: Readonly<GameSnapshot>, self: Player) {
-    const nearest = [...state.bombs]
-      .sort((a, b) => Math.hypot(a.x - self.x, a.z - self.z) - Math.hypot(b.x - self.x, b.z - self.z))
-      .slice(0, this.lights.length);
+    const { nearest, distances } = this;
+    nearest.length = distances.length = 0;
+    for (const bomb of state.bombs) {
+      const distance = (bomb.x - self.x) ** 2 + (bomb.z - self.z) ** 2;
+      let slot = Math.min(nearest.length, LAMPS);
+      while (slot > 0 && distance < distances[slot - 1]) slot--;
+      if (slot >= LAMPS) continue;
+      nearest.splice(slot, 0, bomb);
+      distances.splice(slot, 0, distance);
+      nearest.length = distances.length = Math.min(nearest.length, LAMPS);
+    }
     this.lights.forEach((light, index) => {
       const bomb = nearest[index];
       light.intensity = 0;

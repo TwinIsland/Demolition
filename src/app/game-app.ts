@@ -150,6 +150,7 @@ export class GameApp {
 
   /** Starts the frame loop and loads the lobby. */
   start() {
+    this.loop.setPacing(this.renderer.graphics.frameCap ?? "auto");
     this.loop.start((callback) => this.renderer.setAnimationLoop(callback));
     void this.loadLobby().catch((error) => {
       if (!this.closed) loading.fail(error);
@@ -545,6 +546,7 @@ export class GameApp {
       changeGraphics: (value) => {
         if (!this.screens.is("graphics") && this.ui.storyMenuKind !== "graphics") return;
         this.renderer.setGraphics(value);
+        this.loop.setPacing(value.frameCap ?? "auto");
         saveGraphics(value);
       },
       closeGraphics: () => this.closeGraphics(),

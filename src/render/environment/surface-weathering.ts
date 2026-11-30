@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { NOISE_GLSL } from "./noise.glsl";
+import { CELL_EDGE_CELLS, CELL_EDGE_RANGE, createNoiseTextures, type NoiseTextures } from "./noise-textures";
 
 /**
  * Shader patches that stop repeated blocks from looking identical and let a map be wet.
  *
- * Nothing here adds textures or instance attributes. Variation is derived from each
- * instance's world position, and every mask is procedural noise in world space, so static
- * batches keep their draw calls.
+ * Nothing here adds instance attributes. Variation is derived from each instance's world
+ * position, and every mask is noise in world space read from small shared lookup tables, so
+ * static batches keep their draw calls.
  */
 type SurfaceProfile =
   | "structure"
@@ -59,10 +60,17 @@ export interface WeatherUniforms {
   wxReflection: { value: THREE.Texture | null };
   wxReflectionMatrix: { value: THREE.Matrix4 };
   wxReflectionOn: { value: number };
+  /** Lattice tables behind the shaders' smooth noise, and the cell borders of the caustic net. */
+  wxNoiseTile: { value: THREE.Texture };
+  wxNoiseVolume: { value: THREE.Texture };
+  wxCellEdgeMap: { value: THREE.Texture };
 }
 
-export function createWeatherUniforms(): WeatherUniforms {
+export function createWeatherUniforms(noise: NoiseTextures = createNoiseTextures()): WeatherUniforms {
   return {
+    wxNoiseTile: { value: noise.tile },
+    wxNoiseVolume: { value: noise.volume },
+    wxCellEdgeMap: { value: noise.cellEdge },
     wxTime: { value: 0 },
     wxWet: { value: 0 },
     wxRain: { value: 0 },
@@ -219,6 +227,13 @@ uniform float wxLampLevel;
   float wxLitter = 0.0;
 #endif
 ${NOISE_GLSL}
+#ifdef WX_CAUSTICS
+  // The caustic net only needs the broad band along each cell border, which a table resolves.
+  uniform sampler2D wxCellEdgeMap;
+  float wxCellEdge(vec2 p) {
+    return textureLod(wxCellEdgeMap, p * ${(1 / CELL_EDGE_CELLS).toFixed(8)}, 0.0).r * ${CELL_EDGE_RANGE.toFixed(4)};
+  }
+#endif
 vec3 wxBump(vec3 surfacePosition, vec3 surfaceNormal, float height) {
   vec2 dH = vec2(dFdx(height), dFdy(height));
   vec3 sigmaX = dFdx(surfacePosition), sigmaY = dFdy(surfacePosition);
@@ -400,6 +415,9 @@ vec2 wxWaterSlope = vec2(0.0);
 
     #if WX_LEVEL >= 2
       float wxCracked = smoothstep(0.5, 0.7, vWxSeed.y) * wxAmount.w;
+      // The cell borders are the costly part: look for them only where the mask lets a crack show.
+      if (wxCracked > 0.0)
+        wxCracked *= smoothstep(0.5, 0.62, wxFbm(wxPlane * 0.45 + vWxSeed.xy * 9.0));
       if (wxCracked > 0.0) {
         vec2 wxWarp = vec2(wxNoise(wxPlane * 3.1), wxNoise(wxPlane * 3.1 + 5.2)) - 0.5;
         vec2 wxCrackUv = wxPlane * 0.62 + wxWarp * 0.1 + vWxSeed.zw * 13.0;
@@ -407,7 +425,6 @@ vec2 wxWaterSlope = vec2(0.0);
         // Hairline width in metres, widened to a pixel so distant cracks do not shimmer.
         float wxHair = max(0.0035, fwidth(wxEdge) * 0.9);
         float wxCrack = (1.0 - smoothstep(wxHair * 0.4, wxHair, wxEdge))
-          * smoothstep(0.5, 0.62, wxFbm(wxPlane * 0.45 + vWxSeed.xy * 9.0))
           * min(1.0, 0.0035 / wxHair * 1.6) * wxCracked;
         diffuseColor.rgb *= 1.0 - 0.7 * wxCrack;
         roughnessFactor = mix(roughnessFactor, 1.0, wxCrack);
@@ -421,8 +438,8 @@ vec2 wxWaterSlope = vec2(0.0);
     // Light focused by the ripples above: two drifting cell patterns, bright along their edges.
     vec2 wxC = wxP.xz * 1.15;
     vec2 wxSway = vec2(wxNoise(wxC * 0.6 + wxTime * 0.22), wxNoise(wxC * 0.6 + 9.1 - wxTime * 0.19)) - 0.5;
-    float wxNetA = wxVoronoiEdge(wxC + wxSway * 0.8 + vec2(wxTime * 0.06, 0.0));
-    float wxNetB = wxVoronoiEdge(wxC * 1.43 - wxSway * 0.6 + vec2(4.3, wxTime * 0.05));
+    float wxNetA = wxCellEdge(wxC + wxSway * 0.8 + vec2(wxTime * 0.06, 0.0));
+    float wxNetB = wxCellEdge(wxC * 1.43 - wxSway * 0.6 + vec2(4.3, wxTime * 0.05));
     float wxCaustic = (1.0 - smoothstep(0.0, 0.14, wxNetA)) * 0.65 + (1.0 - smoothstep(0.0, 0.1, wxNetB)) * 0.45;
     diffuseColor.rgb *= 0.86 + wxCaustic * wxFacingUp * 0.8;
   }
@@ -430,8 +447,8 @@ vec2 wxWaterSlope = vec2(0.0);
   #ifdef WX_WATER
   {
     // A slow swell from three drifting noise layers, differentiated for the surface slope.
-    #define wxSwell(p) (wxNoise((p) * 0.8 + wxTime * 0.17) * 0.6 + wxNoise((p) * 2.1 - wxTime * 0.21) * 0.3 \
-      + wxNoise((p) * 5.3 + vec2(wxTime * 0.33, -wxTime * 0.27)) * 0.1)
+    #define wxSwell(p) (wxNoiseExact((p) * 0.8 + wxTime * 0.17) * 0.6 + wxNoiseExact((p) * 2.1 - wxTime * 0.21) * 0.3 \
+      + wxNoiseExact((p) * 5.3 + vec2(wxTime * 0.33, -wxTime * 0.27)) * 0.1)
     float wxH = wxSwell(wxP.xz);
     wxWaterSlope = vec2(wxSwell(wxP.xz + vec2(0.06, 0.0)) - wxH, wxSwell(wxP.xz + vec2(0.0, 0.06)) - wxH) / 0.06;
     #if WX_LEVEL >= 1
@@ -679,6 +696,9 @@ export class SurfaceWeathering {
     const profile = profileFor(material);
     if (!profile) return;
     this.patched.set(material, { profile });
+    // Read by the depth pre-pass: this patch neither moves vertices nor, except for the cutaway
+    // profiles it knows by name, discards pixels.
+    material.userData.wxProfile = profile;
     const key = () => `wx:${profile}:${this.level}:${MIRRORS.has(profile) && this.reflect ? 1 : 0}`;
     material.customProgramCacheKey = key;
     material.onBeforeCompile = (shader) => {

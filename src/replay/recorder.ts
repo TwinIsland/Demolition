@@ -5,6 +5,25 @@ const WINDOW = 6;
 /** Seconds between recorded frames; playback interpolates what moves in between. */
 const INTERVAL = 1 / 30;
 
+/**
+ * Deep copy of snapshot data: plain objects, arrays and primitives, which is all a snapshot holds.
+ * It runs thirty times a second, and for this shape of data costs a fraction of `structuredClone`.
+ */
+function copy<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) {
+    const items = new Array(value.length);
+    for (let i = 0; i < value.length; i++) items[i] = copy(value[i]);
+    return items as T;
+  }
+  const proto = Object.getPrototypeOf(value);
+  // Anything that is not a plain record (a Map, a typed array) keeps the general, slower path.
+  if (proto !== Object.prototype && proto !== null) return structuredClone(value);
+  const result: Record<string, unknown> = {};
+  for (const key in value) result[key] = copy((value as Record<string, unknown>)[key]);
+  return result as T;
+}
+
 type Terrain = Pick<GameSnapshot, "tiles" | "coverOrigins" | "wallOrigins">;
 
 /**
@@ -42,7 +61,7 @@ export class ReplayRecorder {
         wallOrigins: wallOrigins && { ...wallOrigins },
       };
     const frame: GameSnapshot = {
-      ...structuredClone(rest),
+      ...copy(rest),
       tiles: this.terrain.tiles,
       coverOrigins: this.terrain.coverOrigins,
       wallOrigins: this.terrain.wallOrigins,

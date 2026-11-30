@@ -1,4 +1,9 @@
-import { GRAPHICS_PRESETS, type GraphicsPreset, type GraphicsSettings } from "../render/graphics-settings";
+import {
+  GRAPHICS_PRESETS,
+  type FrameCap,
+  type GraphicsPreset,
+  type GraphicsSettings,
+} from "../render/graphics-settings";
 
 import { keyHint } from "./control-settings";
 import { language, t } from "../i18n";
@@ -48,6 +53,7 @@ export const graphicsForm = (
   <label>${t("胶片颗粒")}<input type="checkbox" name="grain"></label>
   <label>${t("场景细节")}<select name="detail"><option value="low">${t("低")}</option><option value="medium">${t("中")}</option><option value="high">${t("高")}</option></select></label>
   <label>${t("地面反射")}<input type="checkbox" name="reflections"></label>
+  <label>${t("帧率上限")}<select name="frameCap"><option value="auto">${t("自动")}</option><option value="off">${t("不限")}</option><option value="60">60</option><option value="30">30</option></select></label>
   ${motionSelect()}
   </form><section id="audio-settings"><h3>${t("声音")}</h3>${volumeRows(volumes)}</section></div><div class="graphics-footer"><span>${keyHint("performance")} ${t("性能面板")}</span><button class="primary" id="graphics-done">${t("完成")}</button></div>`;
 
@@ -68,11 +74,15 @@ export function syncGraphics(form: HTMLFormElement, value: GraphicsSettings) {
   form.querySelector<HTMLInputElement>('[name="grain"]')!.checked = value.grain;
   form.querySelector<HTMLSelectElement>('[name="detail"]')!.value = value.detail;
   form.querySelector<HTMLInputElement>('[name="reflections"]')!.checked = value.reflections;
+  form.querySelector<HTMLSelectElement>('[name="frameCap"]')!.value = value.frameCap ?? "auto";
 }
 export function graphicsChange(form: HTMLFormElement, name: string): GraphicsSettings {
   const data = new FormData(form);
-  if (name === "preset") return { ...GRAPHICS_PRESETS[data.get("preset") as GraphicsPreset] };
+  // The frame cap is about the display, not the picture: a preset leaves it as it is.
+  const frameCap = data.get("frameCap") as FrameCap;
+  if (name === "preset") return { ...GRAPHICS_PRESETS[data.get("preset") as GraphicsPreset], frameCap };
   return {
+    frameCap,
     scale: Number(data.get("scale")),
     shadows: data.get("shadows") as GraphicsSettings["shadows"],
     occlusion: data.has("occlusion"),

@@ -17,7 +17,15 @@ import type { MapDefinition } from "../core/pack-api";
 import * as THREE from "three";
 import { BombLights } from "./bomb-lights";
 import { PerformancePanel } from "./performance-panel";
-import { readGraphics, type GraphicsSettings } from "./graphics-settings";
+import {
+  GRAPHICS_PRESETS,
+  hasSavedGraphics,
+  readGraphics,
+  renderPixelRatio,
+  saveGraphics,
+  type GraphicsPreset,
+  type GraphicsSettings,
+} from "./graphics-settings";
 import { DangerOverlays } from "./danger-overlays";
 import { ZoneWalls } from "./zone-walls";
 import { aimCell, canLob, canPlace } from "../core/placement";
@@ -34,6 +42,7 @@ import { dimPanels, lampLevel } from "./backrooms-hall";
 import { SceneEnvironment, type ThunderCue } from "./environment/scene-environment";
 import { MAPS } from "../core/maps";
 import { ITEMS, RULES } from "../core/content";
+import { powerTier } from "../core/combat";
 import type { FireCell, GameSnapshot, Player } from "../core/types";
 import { inTacticalView, isBystander, isCloaked } from "../core/types";
 import { StrikeEffect } from "./strike-effect";
@@ -54,12 +63,17 @@ import type { ReplayShot } from "../replay/killcam";
 const BODY_SHOWN = 4;
 const BODY_FALL = 0.5;
 
-/** Retina panels report 2 or 3; shading every one of those pixels buys little over 1.5. */
-const MAX_PIXEL_RATIO = 1.5;
-const basePixelRatio = (settings: GraphicsSettings) =>
-  Math.min(devicePixelRatio, MAX_PIXEL_RATIO) * settings.scale;
-
 export type { CameraMode, StagedShot, DimensionLook };
+
+/**
+ * First-launch benchmark: the slowest frame, in ms, that still earns each preset. The high preset
+ * has to leave room for a busy fight under a 60 Hz frame; the balanced one costs about half of it.
+ */
+const HIGH_FRAME_MS = 11;
+const BALANCED_FRAME_MS = 20;
+const BENCHMARK_FRAMES = 6;
+/** Charge models kept per kind for reuse. */
+const SPARE_BOMBS = 8;
 
 /** Per-frame view inputs shared by the entity sync steps. */
 interface FrameView {
@@ -134,6 +148,8 @@ export class GameRenderer {
   );
   private nightVision = new NightVision(this.assets.manager);
   private bombs = new Map<number, THREE.Group>();
+  /** Charge models that have gone off, by owner colour, finish and power tier, ready for reuse. */
+  private spareBombs = new Map<string, THREE.Group[]>();
   private items = new Map<number, THREE.Group>();
   private blastEffect = new BlastEffect(this.assets.manager);
   private dynamic = new THREE.Group();
@@ -146,6 +162,8 @@ export class GameRenderer {
   private strikes = new StrikeEffect(this.assets.manager, this.models.materials, this.vapor);
   private seed = -1;
   private mapId = "";
+  /** The map the arena was last built for. */
+  private map?: (typeof MAPS)[number];
   private observer: ResizeObserver;
   private environment: OutdoorLighting;
   private weather: SceneEnvironment;
@@ -171,7 +189,7 @@ export class GameRenderer {
     this.canvas.setAttribute("aria-label", t("3D 爆破战场"));
     this.canvas.tabIndex = 0;
     container.prepend(this.canvas);
-    this.renderer.setPixelRatio(basePixelRatio(this.quality));
+    this.renderer.setPixelRatio(this.baseRatio());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // The post pipeline tone-maps the arena itself; this setting serves draws that bypass it.
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -202,7 +220,7 @@ export class GameRenderer {
       this.renderer,
       this.scene,
       this.rig.camera,
-      postQuality(this.quality, basePixelRatio(this.quality)),
+      postQuality(this.quality, this.baseRatio()),
     );
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(container);
@@ -226,12 +244,9 @@ export class GameRenderer {
   }
   setGraphics(settings: GraphicsSettings) {
     this.quality = { ...settings };
-    const ratio = basePixelRatio(settings);
+    const ratio = this.baseRatio();
     this.resolution.reset();
-    if (ratio !== this.renderer.getPixelRatio()) {
-      this.renderer.setPixelRatio(ratio);
-      this.resize();
-    }
+    if (ratio !== this.renderer.getPixelRatio()) this.resize();
     this.environment.shadowResolution(
       settings.shadows === "high" ? 1024 : settings.shadows === "medium" ? 512 : 0,
     );
@@ -242,9 +257,19 @@ export class GameRenderer {
     this.weather.setQuality(settings);
     this.portraits?.setResolution(ratio);
   }
+  /** The pixel ratio for the view at its present size, before dynamic resolution scales it. */
+  private baseRatio() {
+    const parent = this.canvas.parentElement;
+    return renderPixelRatio(this.quality, parent?.clientWidth ?? 0, parent?.clientHeight ?? 0);
+  }
   private resize() {
     const w = this.canvas.parentElement!.clientWidth,
       h = this.canvas.parentElement!.clientHeight;
+    // The pixel budget depends on the size of the view, so the ratio follows every resize.
+    const base = this.baseRatio();
+    const ratio = base * this.resolution.scale;
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
+    this.post.setQuality(postQuality(this.quality, base));
     this.renderer.setSize(w, h);
     this.post.setSize(w, h);
     this.rig.setAspect(w / h);
@@ -289,6 +314,7 @@ export class GameRenderer {
     this.scene.add(this.arena.root);
     this.environment.shadowCoverage((state.size * TILE_SIZE) / 2 + 2);
     const map = MAPS.find((entry) => entry.id === state.mapId)!;
+    this.map = map;
     this.weather.applyMap(map, state.tiles, this.arena.root);
     // The village's lawn and sand roads are as bright and as coloured as the blast paths.
     this.overlays.plated = map.theme === "village";
@@ -298,10 +324,7 @@ export class GameRenderer {
     this.rig.reset();
     if (terrainOnly) return;
     // A new match starts at full resolution again; this runs behind the loading screen.
-    if (this.resolution.reset()) {
-      this.renderer.setPixelRatio(basePixelRatio(this.quality));
-      this.resize();
-    }
+    if (this.resolution.reset()) this.resize();
     this.models.clearAnimations();
     for (const zombie of this.zombies.values()) (zombie as MinecraftAvatar).dispose();
     this.zombies.clear();
@@ -309,6 +332,7 @@ export class GameRenderer {
 
     this.avatars.clear();
     this.bombs.clear();
+    this.spareBombs.clear();
     this.flights.clear();
     this.items.clear();
     for (const p of state.players) {
@@ -381,12 +405,7 @@ export class GameRenderer {
       },
       mapChanged,
     );
-    this.wading.update(
-      state,
-      MAPS.find((map) => map.id === state.mapId),
-      wallTime,
-      this.renderer.getDrawingBufferSize(this.bufferSize).y,
-    );
+    this.wading.update(state, this.map, wallTime, this.renderer.getDrawingBufferSize(this.bufferSize).y);
     this.syncPlayers(view);
     this.syncBombs(view);
     this.syncThrown(state);
@@ -395,7 +414,7 @@ export class GameRenderer {
     this.bombLights.update(state, you);
     // A bandage stays in hand until its wrap animation ends.
     this.models.equipAvatar(this.hand, this.feel.heldPlayer(you), OWN_BOMB_COLOR);
-    this.lastEvent = Math.max(this.lastEvent, ...state.events.map((e) => e.id));
+    for (const event of state.events) if (event.id > this.lastEvent) this.lastEvent = event.id;
     const { rig } = this;
     rig.update(state, you, {
       mode,
@@ -501,7 +520,6 @@ export class GameRenderer {
     const dt = wallTime - this.lastFrameAt;
     this.lastFrameAt = wallTime;
     if (!this.resolution.sample(dt)) return;
-    this.renderer.setPixelRatio(basePixelRatio(this.quality) * this.resolution.scale);
     this.resize();
   }
   /** Adds CPU time spent outside the renderer to the diagnostics panel, under `name`. */
@@ -641,7 +659,18 @@ export class GameRenderer {
         // A landed grenade stays a grenade for its short fuse.
         if (bomb.kind) return this.models.item(bomb.kind, false);
         const owner = state.players.find((p) => p.id === bomb.ownerId)!;
-        return this.models.explosive(owner.color, bomb.power ?? 70, owner.bombStyle);
+        // Charges come and go all match: one that went off is kept for the next of its kind.
+        const key = `${owner.color}|${owner.bombStyle}|${powerTier(bomb.power ?? 70)}`;
+        const spare = this.spareBombs.get(key)?.pop();
+        if (spare) {
+          // The story's flat world presses moving things down by their height alone.
+          spare.scale.setScalar(spare.scale.x);
+          spare.userData.dimension = spare.userData.dimensionBase = undefined;
+          return spare;
+        }
+        const mesh = this.models.explosive(owner.color, bomb.power ?? 70, owner.bombStyle);
+        mesh.userData.spareKey = key;
+        return mesh;
       },
       (mesh, bomb) => {
         const slide = bomb.slide;
@@ -675,6 +704,13 @@ export class GameRenderer {
           mesh.position.y = 0.18 * settle * settle;
           mesh.rotation.z = -0.09 * settle;
         } else mesh.rotation.z = 0;
+      },
+      (mesh) => {
+        const key = mesh.userData.spareKey as string | undefined;
+        if (!key) return;
+        const spares = this.spareBombs.get(key) ?? [];
+        if (spares.length < SPARE_BOMBS) spares.push(mesh);
+        this.spareBombs.set(key, spares);
       },
     );
   }
@@ -769,8 +805,57 @@ export class GameRenderer {
       await this.assets.ready();
       this.assets.phase("Shaders");
       await this.warmUp(state);
+      await this.chooseGraphics(state);
     } finally {
       stop();
+    }
+  }
+  /**
+   * First launch only: times the match view on this machine and settles on the preset it can
+   * afford, so nobody has to find the settings before the game runs well. The choice is stored
+   * like one the player made, and the player's own later choice replaces it.
+   */
+  private async chooseGraphics(state: Readonly<GameSnapshot>) {
+    if (this.disposed || hasSavedGraphics()) return;
+    const ms = this.measureFrame(state);
+    if (ms === undefined) return;
+    const preset: GraphicsPreset =
+      ms <= HIGH_FRAME_MS ? "high" : ms <= BALANCED_FRAME_MS ? "balanced" : "performance";
+    const settings: GraphicsSettings = { ...GRAPHICS_PRESETS[preset], frameCap: this.quality.frameCap };
+    saveGraphics(settings);
+    this.resolution.reset();
+    if (preset === "high") return;
+    this.setGraphics(settings);
+    // Other post passes and other material variants: compile those behind the loading screen too.
+    await this.warmUp(state);
+  }
+  /** Milliseconds one frame of the first-person view takes here, GPU included; undefined if it cannot be timed. */
+  private measureFrame(state: Readonly<GameSnapshot>) {
+    const viewer = state.players[0]?.id;
+    if (!viewer) return undefined;
+    const gl = this.renderer.getContext(),
+      pixel = new Uint8Array(4);
+    const draw = () => {
+      const started = performance.now();
+      this.render(state, "first-person", viewer, 0, started / 1000);
+      // Reading a pixel back waits for the GPU, which a draw call on its own does not.
+      this.renderer.setRenderTarget(null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return performance.now() - started;
+    };
+    try {
+      draw();
+      // A machine this slow needs no closer look, and should not be held on the loading screen.
+      let total = draw();
+      if (total > 4 * BALANCED_FRAME_MS) return total;
+      total = 0;
+      for (let frame = 0; frame < BENCHMARK_FRAMES; frame++) total += draw();
+      return total / BENCHMARK_FRAMES;
+    } catch (error) {
+      console.warn("Graphics benchmark failed", error);
+      return undefined;
+    } finally {
+      this.rig.reset();
     }
   }
   async prepare(state: Readonly<GameSnapshot>, includeDrops: boolean, progress: LoadProgress) {

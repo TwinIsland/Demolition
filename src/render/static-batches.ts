@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { PREPASS_LAYER, writesPlainDepth } from "./depth-prepass";
 
 interface Slot {
   batch: THREE.InstancedMesh;
@@ -51,6 +52,7 @@ export class StaticBatches {
       batch.instanceMatrix.needsUpdate = true;
       batch.computeBoundingSphere();
       batch.matrixAutoUpdate = false;
+      if (writesPlainDepth(first.material)) batch.layers.enable(PREPASS_LAYER);
       root.add(batch);
       this.batches.push(batch);
     }

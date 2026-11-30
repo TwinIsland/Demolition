@@ -10,6 +10,9 @@ import type { WeatherUniforms } from "./surface-weathering";
  * resolution costs less than a ray-marched one. Roughness is approximated by sampling
  * lower mip levels of the mirrored image.
  */
+/** Cosine of the largest turn, about a degree and a half, a held image is still shown after. */
+const STEADY_VIEW = 0.99965;
+
 export class GroundReflection {
   private target: THREE.WebGLRenderTarget;
   private mirror = new THREE.PerspectiveCamera();
@@ -25,6 +28,9 @@ export class GroundReflection {
   private size = new THREE.Vector2();
   private hidden: THREE.Object3D[] = [];
   private blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  /** The mirrored image is redrawn on every second frame; in between the last one is shown. */
+  private held = false;
+  private facing = new THREE.Vector3();
   constructor(
     private uniforms: WeatherUniforms,
     /** Height of the mirror plane in world space. */
@@ -50,14 +56,26 @@ export class GroundReflection {
    */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, exclude: THREE.Object3D[]) {
     const uniforms = this.uniforms;
-    uniforms.wxReflectionOn.value = 0;
-    uniforms.wxReflection.value = this.blank;
     const projection = camera.projectionMatrix.elements;
-    // Only a true perspective view is mirrored; the blended tactical view keeps the sky reflection.
-    if (projection[11] !== -1 || projection[15] !== 0) return false;
     camera.updateMatrixWorld();
     const eye = this.eye.setFromMatrixPosition(camera.matrixWorld);
-    if (this.plane.distanceToPoint(eye) <= 0.02) return false;
+    // Only a true perspective view is mirrored; the blended tactical view keeps the sky reflection.
+    if (projection[11] !== -1 || projection[15] !== 0 || this.plane.distanceToPoint(eye) <= 0.02) {
+      this.disable();
+      return false;
+    }
+    // The image is addressed by world position (`wxReflectionMatrix`), so one that is a frame old
+    // still lands where it belongs; only what moved in that frame trails, under the mip blur.
+    // A turning view needs a fresh one, or its newly uncovered edge would have nothing to show.
+    const facing = camera.matrixWorld.elements;
+    const steady =
+      this.facing.x * facing[8] + this.facing.y * facing[9] + this.facing.z * facing[10] > STEADY_VIEW;
+    if (this.held && steady && uniforms.wxReflectionOn.value === 1) {
+      this.held = false;
+      return true;
+    }
+    this.held = true;
+    this.facing.set(facing[8], facing[9], facing[10]);
 
     renderer.getDrawingBufferSize(this.size);
     const width = Math.max(4, Math.round(this.size.x * this.scale)),
@@ -134,6 +152,7 @@ export class GroundReflection {
 
   /** Stop sampling the mirrored image, for example when the setting is turned off. */
   disable() {
+    this.held = false;
     this.uniforms.wxReflectionOn.value = 0;
     this.uniforms.wxReflection.value = this.blank;
   }

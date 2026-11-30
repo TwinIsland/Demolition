@@ -1,5 +1,17 @@
-/** Procedural noise shared by the weathering, wetness and rain shaders. All names carry the `wx` prefix. */
+import { NOISE_TEXELS, NOISE_TILE_CELLS, NOISE_VOLUME_CELLS } from "./noise-textures";
+
+/**
+ * Noise for the weathering and wetness shaders. All names carry the `wx` prefix. The smooth noise
+ * reads the lattice tables of `noise-textures.ts`, which the shader's owner binds to
+ * `wxNoiseTile` and `wxNoiseVolume`; the hashes stay procedural.
+ */
 export const NOISE_GLSL = /* glsl */ `
+uniform sampler2D wxNoiseTile;
+uniform highp sampler3D wxNoiseVolume;
+#define WX_NOISE_TILE_STEP ${(1 / NOISE_TILE_CELLS).toFixed(10)}
+#define WX_NOISE_TILE_HALF ${(0.5 / (NOISE_TILE_CELLS * NOISE_TEXELS)).toFixed(10)}
+#define WX_NOISE_VOLUME_STEP ${(1 / NOISE_VOLUME_CELLS).toFixed(10)}
+#define WX_NOISE_VOLUME_HALF ${(0.5 / (NOISE_VOLUME_CELLS * NOISE_TEXELS)).toFixed(10)}
 float wxHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -10,25 +22,21 @@ vec2 wxHash2(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.xx + p3.yz) * p3.zy);
 }
-float wxHash3(vec3 p3) {
-  p3 = fract(p3 * 0.1031);
-  p3 += dot(p3, p3.zyx + 31.32);
-  return fract((p3.x + p3.y) * p3.z);
-}
+// Smooth value noise, read from tables that hold it ready-interpolated: a lattice point sits at
+// the centre of every WX_NOISE_TEXELS-th texel.
 float wxNoise(vec2 p) {
+  return texture(wxNoiseTile, p * WX_NOISE_TILE_STEP + WX_NOISE_TILE_HALF).r;
+}
+float wxNoise3(vec3 p) {
+  return texture(wxNoiseVolume, p * WX_NOISE_VOLUME_STEP + WX_NOISE_VOLUME_HALF).r;
+}
+// The hashed original. A table is piecewise linear, which shows once a surface is a mirror and
+// its slope is taken from the noise: open water uses this one.
+float wxNoiseExact(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(wxHash(i), wxHash(i + vec2(1.0, 0.0)), f.x),
              mix(wxHash(i + vec2(0.0, 1.0)), wxHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float wxNoise3(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = mix(mix(wxHash3(i), wxHash3(i + vec3(1.0, 0.0, 0.0)), f.x),
-                mix(wxHash3(i + vec3(0.0, 1.0, 0.0)), wxHash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y);
-  float b = mix(mix(wxHash3(i + vec3(0.0, 0.0, 1.0)), wxHash3(i + vec3(1.0, 0.0, 1.0)), f.x),
-                mix(wxHash3(i + vec3(0.0, 1.0, 1.0)), wxHash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y);
-  return mix(a, b, f.z);
 }
 float wxFbm(vec2 p) {
   float sum = 0.0, weight = 0.5;

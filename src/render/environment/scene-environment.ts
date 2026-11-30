@@ -13,6 +13,7 @@ import {
   type SkyLook,
   type SkyRig,
 } from "./sky-look";
+import { createNoiseTextures } from "./noise-textures";
 import { SurfaceWeathering, createWeatherUniforms, type DetailLevel } from "./surface-weathering";
 
 type WeatherKind = "clear" | "rain" | "monsoon" | "indoor" | "office" | "spring";
@@ -100,7 +101,8 @@ export interface ThunderCue {
 export class SceneEnvironment {
   /** Called when lightning strikes so the audio layer can schedule thunder. */
   onThunder?: (cue: ThunderCue) => void;
-  private uniforms = createWeatherUniforms();
+  private noise = createNoiseTextures();
+  private uniforms = createWeatherUniforms(this.noise);
   private weathering = new SurfaceWeathering(this.uniforms);
   private rain = new Rain(this.uniforms);
   private reflection = new GroundReflection(this.uniforms);
@@ -226,5 +228,6 @@ export class SceneEnvironment {
     this.scene.remove(this.rain.root);
     this.rain.dispose();
     this.reflection.dispose();
+    this.noise.dispose();
   }
 }

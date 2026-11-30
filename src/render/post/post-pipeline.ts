@@ -16,7 +16,47 @@ import {
 import { N8AOPostPass } from "n8ao";
 import type { GraphicsSettings } from "../graphics-settings";
 import { ReplayGradeEffect } from "./replay-grade";
+import { DepthPrepass } from "../depth-prepass";
 import { DimensionLookEffect, type DimensionLook } from "./dimension-look";
+
+/**
+ * The scene pass, with the arena's depth drawn ahead of its colour (see `DepthPrepass`). The
+ * colour draw must then keep that depth, so the clear moves in front of both.
+ */
+/** `?prepass=0` in the address draws without it, to compare frame times on the F8 panel. */
+const PREPASS = new URLSearchParams(location.search).get("prepass") !== "0";
+
+class SceneRenderPass extends RenderPass {
+  private prepass = new DepthPrepass();
+  override render(
+    renderer: THREE.WebGLRenderer,
+    inputBuffer: THREE.WebGLRenderTarget,
+    outputBuffer: THREE.WebGLRenderTarget,
+    deltaTime?: number,
+    stencilTest?: boolean,
+  ) {
+    const scene = this.scene as THREE.Scene,
+      clear = this.clearPass.enabled,
+      matrices = scene.matrixWorldAutoUpdate;
+    if (!PREPASS) return super.render(renderer, inputBuffer, outputBuffer, deltaTime, stencilTest);
+    if (clear) this.clearPass.render(renderer, inputBuffer, outputBuffer);
+    renderer.setRenderTarget(this.renderToScreen ? null : inputBuffer);
+    this.prepass.render(renderer, scene, this.camera as THREE.Camera);
+    this.clearPass.enabled = false;
+    // The pre-pass has just brought every world matrix up to date.
+    scene.matrixWorldAutoUpdate = false;
+    try {
+      super.render(renderer, inputBuffer, outputBuffer, deltaTime, stencilTest);
+    } finally {
+      this.clearPass.enabled = clear;
+      scene.matrixWorldAutoUpdate = matrices;
+    }
+  }
+  override dispose() {
+    this.prepass.dispose();
+    super.dispose();
+  }
+}
 
 /** The post-processing features derived from the player's graphics settings. */
 export interface PostQuality {
@@ -92,7 +132,7 @@ export class PostPipeline {
     });
     // The composer switches auto clear off for good; draws that bypass it still rely on it.
     renderer.autoClear = autoClear;
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(new SceneRenderPass(scene, camera));
     this.build();
   }
 
