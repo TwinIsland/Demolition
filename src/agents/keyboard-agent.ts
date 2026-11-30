@@ -3,6 +3,7 @@ import { cycleEquipment } from "../core/equipment";
 import { aimCell, canLob } from "../core/placement";
 import { idleInput, inTacticalView } from "../core/types";
 import { bindings, type Action } from "../input/bindings";
+import { TOUCH } from "../input/touch";
 import type {
   AgentContext,
   Equipment,
@@ -76,6 +77,8 @@ export class KeyboardAgent implements PlayerAgent {
   private lockAttempts = 0;
   private lockRetry?: ReturnType<typeof setTimeout>;
   private pointer = { x: 0, y: 0 };
+  /** The on-screen stick: x to the right, y down the screen, length at most 1. */
+  private stick = { x: 0, y: 0, sprint: false };
   private listeners = new AbortController();
   constructor(
     readonly playerId: string,
@@ -135,7 +138,7 @@ export class KeyboardAgent implements PlayerAgent {
     window.addEventListener(
       "mousemove",
       (e) => {
-        if (!this.enabled || this.boardMode || this.selectingWheel) return;
+        if (TOUCH || !this.enabled || this.boardMode || this.selectingWheel) return;
         if (document.pointerLockElement === canvas) this.look(e.movementX, e.movementY);
         else if (this.dragging) {
           this.look(e.clientX - this.pointer.x, e.clientY - this.pointer.y);
@@ -160,6 +163,8 @@ export class KeyboardAgent implements PlayerAgent {
     canvas.addEventListener(
       "mousedown",
       (e) => {
+        // A finger's tap also arrives as a mouse click; the touch controls have their own buttons.
+        if (TOUCH) return;
         if (this.enabled && !this.selectingWheel) {
           const code = "Mouse" + e.button;
           if (!this.boardMode || bindings.action(code) === "build") this.press(code);
@@ -192,9 +197,23 @@ export class KeyboardAgent implements PlayerAgent {
       signal,
     });
   }
-  private look(dx: number, dy: number) {
+  /** Turns the view by a mouse movement, or by a finger dragged across the screen. */
+  look(dx: number, dy: number) {
+    if (!this.enabled || this.boardMode || this.selectingWheel) return;
     this.yaw -= dx * 0.0023;
     this.pitch = Math.max(-1.48, Math.min(1.15, this.pitch - dy * 0.0023));
+  }
+  /** The on-screen stick. Pushed to its rim it sprints. */
+  setStick(x: number, y: number, sprint = false) {
+    this.stick = { x, y, sprint };
+  }
+  /** A tap on an on-screen button: the same as one press of the key bound to `action`. */
+  tap(action: Action) {
+    if (!this.enabled) return;
+    if (action === "use" && this.boardMode) {
+      // The overhead view plants where the player stands, unless the world took the tap.
+      if (!this.onUse?.()) this.plantHere = true;
+    } else this.trigger(action);
   }
   private held(action: Action) {
     for (const code of this.keys) {
@@ -298,18 +317,22 @@ export class KeyboardAgent implements PlayerAgent {
       this.queueSkill(action.slice("skill:".length));
       return;
     }
-    if (action === "use" && !this.selectingWheel && this.onUse?.()) return;
-    this.keys.add(code);
+    if (this.trigger(action as Action)) this.keys.add(code);
+  }
+  /** What one press of `action` does. False when something in the world took the press instead. */
+  private trigger(action: Action) {
+    if (action === "use" && !this.selectingWheel && this.onUse?.()) return false;
     if (action === "resetTerrain") this.resetTerrain = true;
     if (action === "build" && !this.selectingWheel)
       this.buildRequested = { yaw: this.yaw, pitch: this.pitch };
-    if (this.boardMode) return;
+    if (this.boardMode) return true;
     if (action === "jump") this.jump = true;
     if (action === "use" && !this.selectingWheel) this.shot = { yaw: this.yaw, pitch: this.pitch };
     if (action === "previous" || action === "next") {
       this.shot = undefined;
       this.wheelSteps += action === "next" ? 1 : -1;
     }
+    return true;
   }
   queueEquipment(id: Equipment) {
     this.shot = undefined;
@@ -355,7 +378,8 @@ export class KeyboardAgent implements PlayerAgent {
     clearTimeout(this.lockRetry);
     this.lockRetry = undefined;
     if (!this.lockWanted) return;
-    if (document.pointerLockElement === this.canvas) return this.cancelLock();
+    // A touch screen has no pointer to capture: a finger on the screen turns the view.
+    if (TOUCH || document.pointerLockElement === this.canvas) return this.cancelLock();
     // Escape's browser default releases pointer lock. Reacquire only after that press ends,
     // otherwise resuming a menu immediately produces another unlock and pauses again.
     // The overhead view and the wheel leave the pointer free; a later gesture tries again.
@@ -405,6 +429,7 @@ export class KeyboardAgent implements PlayerAgent {
     this.queuedSwing = undefined;
     this.skill = undefined;
     this.dragging = false;
+    this.stick = { x: 0, y: 0, sprint: false };
   }
   reset() {
     this.clear();
@@ -422,7 +447,7 @@ export class KeyboardAgent implements PlayerAgent {
       resetTerrain: this.resetTerrain && state.canResetTerrain && state.phase === "playing",
       usePerk: this.activePerk,
       perkTarget: this.perkTarget,
-      sprint: this.held("sprint"),
+      sprint: this.held("sprint") || this.stick.sprint,
       activateSkill: this.skill,
       buyItem: this.supply,
       build: building,
@@ -447,14 +472,23 @@ export class KeyboardAgent implements PlayerAgent {
           preferAxis = BOARD_DIRECTIONS[action][0] ? "x" : "z";
         }
       }
-      const moveX = this.axis("right", "left"),
-        moveZ = this.axis("back", "forward");
+      const { x, y } = this.stick;
+      // The stick walks the same four ways: its stronger axis leads, the weaker one is the fallback.
+      const stickX = Math.abs(x) > 0.38 ? Math.sign(x) : 0,
+        stickZ = Math.abs(y) > 0.38 ? Math.sign(y) : 0;
+      if (!preferAxis && (stickX || stickZ)) {
+        preferAxis = Math.abs(x) >= Math.abs(y) ? "x" : "z";
+        const facing = preferAxis === "x" ? (x > 0 ? "right" : "left") : y > 0 ? "back" : "forward";
+        this.boardYaw = BOARD_DIRECTIONS[facing][2];
+      }
+      const moveX = this.axis("right", "left") || stickX,
+        moveZ = this.axis("back", "forward") || stickZ;
       const plantHere = this.plantHere;
       this.plantHere = false;
       return { ...shared, moveX, moveZ, preferAxis, yaw: this.boardYaw, plantHere };
     }
-    const forward = this.axis("forward", "back");
-    const right = this.axis("right", "left");
+    const forward = this.axis("forward", "back") || -this.stick.y;
+    const right = this.axis("right", "left") || this.stick.x;
     this.yaw += (Number(this.held("turnLeft")) - Number(this.held("turnRight"))) * dt * 1.9;
     const movementYaw = this.yaw;
     // More than one render frame can submit input before the next simulation step.

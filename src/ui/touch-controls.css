@@ -1,0 +1,167 @@
+/* On-screen controls for phones and tablets (ui/touch-controls.ts). `--t` is one real pixel. */
+.touch-controls {
+  --t: calc(1px * var(--touch-scale, 1));
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-hud) + 1);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The story plays inside the overlay, so its controls go above it. */
+#app[data-touch="story"] .touch-controls {
+  z-index: calc(var(--z-overlay) + 1);
+}
+/* While the fingers drive the game the page itself must not scroll, zoom or select. */
+#app[data-touch] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+html.touch,
+html.touch body {
+  overscroll-behavior: none;
+  /* Lists still scroll; a double tap or a pinch does not zoom the menu. */
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-button {
+  position: absolute;
+  display: none;
+  place-items: center;
+  width: calc(var(--size) * var(--t));
+  height: calc(var(--size) * var(--t));
+  padding: 0;
+  border: calc(1.5 * var(--t)) solid #e9dfc59c;
+  border-radius: 50%;
+  background: #10181ab0;
+  color: #f1e6cb;
+  pointer-events: auto;
+  touch-action: none;
+  right: calc(var(--right) * var(--t) + env(safe-area-inset-right));
+  bottom: calc(var(--bottom) * var(--t) + env(safe-area-inset-bottom));
+}
+.touch-button:active {
+  background: #cba25bd0;
+  color: #171d1c;
+  transform: scale(0.94);
+}
+.touch-button .icon {
+  width: 46%;
+  height: 46%;
+}
+.touch-button b {
+  font: 600 calc(var(--size) * 0.42 * var(--t)) / 1 var(--font-hud);
+}
+#app[data-touch="first-person"] .touch-button[data-modes~="first-person"],
+#app[data-touch="overhead"] .touch-button[data-modes~="overhead"],
+#app[data-touch="story"] .touch-button[data-modes~="story"] {
+  display: grid;
+}
+.touch-button[data-touch="use"] {
+  --size: 78;
+  --right: 86;
+  --bottom: 30;
+  background: #7a2a1cb8;
+}
+.touch-button[data-touch="jump"] {
+  --size: 58;
+  --right: 18;
+  --bottom: 96;
+}
+.touch-button[data-touch="build"] {
+  --size: 58;
+  --right: 18;
+  --bottom: 24;
+}
+.touch-button[data-touch="gear"] {
+  --size: 50;
+  --right: 180;
+  --bottom: 20;
+}
+.touch-button[data-touch="supply"] {
+  --size: 50;
+  --right: 96;
+  --bottom: 124;
+}
+.touch-button[data-touch="act"] {
+  --size: 78;
+  --right: 40;
+  --bottom: 40;
+}
+.touch-button[data-touch="pause"] {
+  --size: 40;
+  right: auto;
+  bottom: auto;
+  left: calc(14 * var(--t) + env(safe-area-inset-left));
+  top: calc(12 * var(--t) + env(safe-area-inset-top));
+}
+/* The overhead walk has two actions; give them the whole corner. */
+#app[data-touch="overhead"] .touch-button[data-touch="use"] {
+  --right: 34;
+  --bottom: 36;
+}
+#app[data-touch="overhead"] .touch-button[data-touch="build"] {
+  --right: 132;
+  --bottom: 26;
+}
+.touch-stick {
+  position: fixed;
+  width: calc(132 * var(--t));
+  height: calc(132 * var(--t));
+  margin: calc(-66 * var(--t)) 0 0 calc(-66 * var(--t));
+  border: calc(1.5 * var(--t)) solid #e9dfc566;
+  border-radius: 50%;
+  background: #10181a66;
+}
+.touch-stick[hidden] {
+  display: none;
+}
+.touch-stick i {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: #f1e6cbb8;
+}
+
+/* --- HUD pieces a finger has to reach --- */
+html.touch body #app #hud :is(.skill-button, .active-perk, .perk-card),
+html.touch body #app #perk-tray,
+html.touch body #app #perk-tray *,
+html.touch body #app #hud .supply-shop:not([hidden]) {
+  pointer-events: auto;
+}
+/* The equipment wheel stays out of the way until the gear button brings it up to be tapped. */
+html.touch #equipment-wheel {
+  display: none;
+}
+html.touch #app[data-touch="first-person"] #equipment-wheel.touch-open {
+  --wheel-size: calc(250px * var(--touch-scale, 1));
+  display: grid;
+  z-index: 8;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  top: 43%;
+  translate: -50% -50%;
+  pointer-events: auto;
+}
+/* Key caps mean nothing without keys. */
+html.touch :is(kbd, .story-keys, .story-pause-hint, .board-bomb-hint, #chat-open, .equip-binding) {
+  display: none !important;
+}
+
+/* --- Menus on a short screen --- */
+html.touch .player-view {
+  height: clamp(100px, 22vh, 160px);
+}
+.touch-guide {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+/* A line of dialogue is advanced by a tap anywhere; the button would only cover its text. */
+#app[data-touch="story"]:has(.story-dialogue:not([hidden])) .touch-button[data-touch="act"] {
+  display: none;
+}

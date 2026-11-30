@@ -7,6 +7,7 @@ import {
   type BindingId,
   type EquipmentBinding,
 } from "../input/bindings";
+import { TOUCH } from "../input/touch";
 
 export const keyHint = (id: BindingId) => `<kbd data-keyhint="${id}">${bindings.label(id)}</kbd>`;
 const manualKey = (id: BindingId) => (bindings.codes(id).length ? bindings.label(id, true) : t("未绑定"));
@@ -21,7 +22,22 @@ export function quickEquipControl(item: string, name: string) {
     <button type="button" class="clear-binding" data-clear-bind="${id}" aria-label="${t("清除{0}的快捷键", name)}" ${bindings.codes(id).length ? "" : "disabled"}>${t("清除")}</button></div>`;
 }
 
+/** What each part of the screen does under a finger, in place of the key list. */
+const TOUCH_CONTROLS = [
+  "屏幕左侧按住拖动：移动，推到摇杆边缘冲刺",
+  "屏幕右侧拖动：转动视角",
+  "红色大按钮：使用装备、放置炸药或投掷",
+  "⤒ 跳跃　▣ 建造木箱",
+  "⇄ 打开装备轮盘，点选要用的装备",
+  "金币按钮：打开补给，点选物品购买",
+  "技能、主动强化和升级卡片：直接点选",
+  "右上角：暂停、声音与全屏",
+];
+
 export function controlSettings() {
+  if (TOUCH)
+    return `<details class="guide-section" open><summary>${t("触屏操作")}</summary>
+    <ul class="touch-guide">${TOUCH_CONTROLS.map((line) => `<li>${t(line)}</li>`).join("")}</ul></details>`;
   return `<details class="guide-section" open><summary>${t("基础操作")}</summary>
     <div class="control-grid">${ACTIONS.map((id) => `<div>${bindingButton(id, t(BASIC_CONTROLS[id][0]))}</div>`).join("")}</div></details>`;
 }
