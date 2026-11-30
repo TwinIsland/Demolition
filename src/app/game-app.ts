@@ -1,6 +1,8 @@
 import { LEVEL_GAIN_TEXT } from "../core/level-rewards";
 import { preloadEverything } from "./preload";
 import { KeyboardAgent } from "../agents/keyboard-agent";
+import { TOUCH } from "../input/touch";
+import { TouchControls, type TouchMode } from "../ui/touch-controls";
 import { CREDITS_MUSIC, MENU_MUSIC, Sound, STORY_MUSIC } from "../audio/sound";
 import { nextAct } from "../story/chapters";
 import {
@@ -102,6 +104,8 @@ export class GameApp {
   };
   private deathShown = false;
   private readonly feedback: FeedbackHud;
+  /** On-screen stick and buttons, on a phone or a tablet. */
+  private readonly touch?: TouchControls;
   private displayedLevel = 1;
   private roomBackdropPending = false;
   private previewTerrain = false;
@@ -136,6 +140,13 @@ export class GameApp {
       viewer: () => this.session.getSnapshot().players.find((p) => p.id === LOCAL_PLAYER_ID),
       matchOver: () => this.session.getSnapshot().phase === "finished",
     });
+    if (TOUCH)
+      this.touch = new TouchControls(root, {
+        agent: this.keyboard,
+        pause: () => this.pause(),
+        toggleSupply: () => this.ui.toggleSupply(),
+        equip: (id) => this.equipment.quickEquip(id),
+      });
     renderer.onThunder = ({ delay, strength }) =>
       setTimeout(() => {
         if (this.screens.is("playing")) this.sound.thunder(strength);
@@ -159,6 +170,7 @@ export class GameApp {
 
   dispose() {
     this.closed = true;
+    this.touch?.dispose();
     this.keyboard.dispose();
     this.session.dispose();
     this.sound.dispose();
@@ -939,7 +951,15 @@ export class GameApp {
 
   // --- Frame ---
 
+  /** What a finger on the screen drives right now. */
+  private touchMode(): TouchMode {
+    if (this.targeting || this.ui.feed.editing || this.ui.storyMenuKind) return "none";
+    if (this.controllingPlayer) return this.keyboard.topDown ? "overhead" : "first-person";
+    return this.screens.is("story") && !this.storyShop ? "story" : "none";
+  }
+
   private frame(now: number, dt: number) {
+    this.touch?.sync(this.touchMode());
     if (this.screens.is("loading")) {
       this.loop.resetClock();
       return;

@@ -4,6 +4,7 @@ import { SUPPLY_CATALOG, supplyPrice, supplyRefusal, type SupplyRefusal } from "
 import type { ItemId } from "../core/types";
 import { field, t } from "../i18n";
 import { bindings } from "../input/bindings";
+import { TOUCH } from "../input/touch";
 import { HtmlSlot, replayAnimation, setText } from "./dom";
 import { artIcon, icon } from "./icons";
 import type { HudFrame, HudView } from "./view";
@@ -91,6 +92,18 @@ export class SupplyShopView implements HudView {
     window.addEventListener("keyup", (event) => this.onKeyUp(event), { capture: true, signal });
     window.addEventListener("mousemove", (event) => this.move(event.movementX, event.movementY), { signal });
     window.addEventListener("blur", () => this.end(false), { signal });
+    // A finger has nothing to hold down: the wheel stays up and a tap on a sector buys it.
+    root.addEventListener(
+      "click",
+      (event) => {
+        if (!TOUCH || !this.drag) return;
+        event.stopPropagation();
+        const slot = (event.target as Element).closest<HTMLElement>("[data-supply]")?.dataset.supply;
+        this.drag.hover = slot as Slot | undefined;
+        this.end(slot !== undefined);
+      },
+      { signal },
+    );
     document.addEventListener(
       "pointerlockchange",
       () => {
@@ -135,11 +148,13 @@ export class SupplyShopView implements HudView {
     setText(this.balance, String(viewer.credits));
     setText(
       this.root.querySelector(".supply-hint")!,
-      t("按住 {0}，移动鼠标，松开购买", bindings.label("supply")),
+      TOUCH ? t("点选物品购买") : t("按住 {0}，移动鼠标，松开购买", bindings.label("supply")),
     );
     const id = this.drag?.hover;
     if (id === CANCEL) {
-      this.hub.render(`<strong>${t("取消")}</strong><small>${t("松开关闭，不购买")}</small>`);
+      this.hub.render(
+        `<strong>${t("取消")}</strong><small>${TOUCH ? t("点这里关闭") : t("松开关闭，不购买")}</small>`,
+      );
       return;
     }
     if (!id) {
@@ -148,14 +163,16 @@ export class SupplyShopView implements HudView {
         ? t("火场阶段补给关闭")
         : wait > 0
           ? t("下次补给 {0} 秒", wait)
-          : t("滑向物品");
+          : TOUCH
+            ? t("点选物品")
+            : t("滑向物品");
       this.hub.render(`<strong>${t("补给")}</strong><small>${note}</small>`);
       return;
     }
     const refusal = supplyRefusal(snapshot, viewer, id);
     const wait = Math.ceil(Math.max(0, (viewer.supplyReadyAt ?? 0) - snapshot.time));
     const note = !refusal
-      ? t("松开购买")
+      ? t(TOUCH ? "点选物品购买" : "松开购买")
       : refusal === "cooldown"
         ? t("下次补给 {0} 秒", wait)
         : t(REASON[refusal]);
@@ -182,7 +199,17 @@ export class SupplyShopView implements HudView {
     if (event.repeat || !this.host.canOpen() || !this.frame) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.drag = { x: 0, y: 0, key: event.code };
+    this.begin(event.code);
+  }
+
+  /** Opens the wheel from the on-screen button, or closes it when it is already up. */
+  toggle() {
+    if (this.drag) this.end(false);
+    else if (this.host.canOpen() && this.frame) this.begin("");
+  }
+
+  private begin(key: string) {
+    this.drag = { x: 0, y: 0, key };
     this.pointer.style.left = this.pointer.style.top = "50%";
     this.root.hidden = false;
     this.host.setSelecting(true);

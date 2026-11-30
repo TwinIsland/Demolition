@@ -98,7 +98,24 @@ export const EN_MESSAGES: Readonly<Record<string, string>> = {
     "No clock. Enter alone or with AI opponents to learn the maps and skills.",
   "全员强化开局：生命、攻击与爆炸范围大幅提高，强化来得更快，脱战自动回血。":
     "Everyone starts oversized: far more health, power and blast range, faster upgrades, and health that regenerates out of combat.",
-  "为获得最佳体验，请在电脑上游玩": "For the best experience, play on a computer",
+  "为获得最佳体验，请放大窗口": "For the best experience, use a larger window",
+  请把设备横过来: "Turn your device sideways",
+  "爆破前线在横屏下游玩：左手摇杆移动，右手拖动转视角。":
+    "Demolition Front plays in landscape: the left thumb walks, the right thumb drags the view.",
+  点选物品购买: "Tap an item to buy it",
+  点这里关闭: "Tap here to close",
+  点选物品: "Tap an item",
+  点选装备: "Tap to equip",
+  触屏操作: "Touch controls",
+  "屏幕左侧按住拖动：移动，推到摇杆边缘冲刺":
+    "Hold and drag on the left: walk. Push the stick to its rim to sprint",
+  "屏幕右侧拖动：转动视角": "Drag on the right: turn the view",
+  "红色大按钮：使用装备、放置炸药或投掷": "Large red button: use equipment, plant a charge or throw",
+  "⤒ 跳跃　▣ 建造木箱": "⤒ Jump　▣ Build a crate",
+  "⇄ 打开装备轮盘，点选要用的装备": "⇄ Opens the equipment wheel; tap what to equip",
+  "金币按钮：打开补给，点选物品购买": "Coin button: opens supplies; tap an item to buy it",
+  "技能、主动强化和升级卡片：直接点选": "Skills, active upgrades and upgrade cards: tap them",
+  "右上角：暂停、声音与全屏": "Top right: pause, sound and full screen",
   "爆破前线需要键盘和鼠标，并且在更大的窗口里效果最好。":
     "Demolition Front needs a keyboard and mouse, and looks best in a larger window.",
   仍然继续: "Continue anyway",

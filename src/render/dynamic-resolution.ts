@@ -1,7 +1,12 @@
+import { TOUCH } from "../input/touch";
+
 /** Frame-time budget in seconds: a little slower than 60 Hz, so vsync jitter does not trigger a drop. */
 const OVER_BUDGET = 1 / 52;
-/** Three coarse levels: every change reallocates the post-processing buffers, which costs a frame. */
-const LEVELS = [1, 0.85, 0.72];
+/**
+ * A few coarse levels: every change reallocates the post-processing buffers, which costs a frame.
+ * A phone's GPU is given two more to fall back on.
+ */
+const LEVELS = TOUCH ? [1, 0.85, 0.72, 0.6, 0.5] : [1, 0.85, 0.72];
 /** Seconds of sustained slowness before resolution drops. */
 const DROP_AFTER = 1;
 

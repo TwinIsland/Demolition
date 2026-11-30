@@ -108,6 +108,7 @@ export class GameUI {
   private readonly effects: BattleEffectsView;
   private readonly skills: SkillBarView;
   private readonly perkTray: PerkTray;
+  private readonly supply: SupplyShopView;
   /** Refreshed together on the HUD interval. */
   private readonly hudViews: readonly HudView[];
   private readonly refreshShellCopy: () => void;
@@ -135,13 +136,13 @@ export class GameUI {
     const vitals = new VitalsView(query(root, "#player-stats"));
     this.skills = new SkillBarView(query(root, ".skill-buttons"));
     const wallet = new WalletView(query(root, "#wallet"));
-    const supply = new SupplyShopView(query(root, "#supply-shop"), {
+    const supply = (this.supply = new SupplyShopView(query(root, "#supply-shop"), {
       canOpen: () => actions.canShop(),
       setSelecting: (selecting) => actions.setShopSelecting(selecting),
       tick: () => actions.shopTick(),
       buy: (id) => actions.buySupply(id),
       sound: (cue) => actions.shopSound(cue),
-    });
+    }));
     this.strike = new StrikePanel(query(root, "#strike-panel"), {
       confirm: (target) => actions.confirmStrike(target),
       cancel: () => actions.cancelStrike(),
@@ -249,6 +250,11 @@ export class GameUI {
   }
 
   /** Marks the shell while the tactical top-down view is active; the stylesheet restyles the HUD. */
+  /** The on-screen supply button: opens the supply wheel, or puts it away. */
+  toggleSupply() {
+    this.supply.toggle();
+  }
+
   setTopDown(active: boolean) {
     if (this.root.hasAttribute("data-top-down") !== active)
       this.root.toggleAttribute("data-top-down", active);

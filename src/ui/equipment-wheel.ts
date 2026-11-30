@@ -4,6 +4,7 @@ import { canEquip } from "../core/equipment";
 import type { Equipment } from "../core/types";
 import { artIcon, coreArtIcon } from "./icons";
 import { bindings, equipmentBinding } from "../input/bindings";
+import { TOUCH } from "../input/touch";
 import type { HudFrame, HudView } from "./view";
 
 function polar(angle: number, radius: number) {
@@ -36,6 +37,7 @@ export class EquipmentWheel implements HudView {
       const slot = document.createElement("div");
       slot.setAttribute("role", "listitem");
       slot.className = "gear-sector";
+      slot.dataset.gear = id;
       slot.style.clipPath = sector((i - 0.5) * angle + 0.012, (i + 0.5) * angle - 0.012);
       const [x, y] = polar(i * angle, 35);
       slot.innerHTML = `<span class="gear-slot" style="left:${x}%;top:${y}%">${glyph(id)}<small></small></span>`;
@@ -100,7 +102,10 @@ export class EquipmentWheel implements HudView {
   }
   /** Updates the accessible name, which spells out the current drag-select binding. */
   syncKeyHints() {
-    this.root.setAttribute("aria-label", t("按住 {0}，移动鼠标，松开装备", bindings.label("gearWheel")));
+    this.root.setAttribute(
+      "aria-label",
+      TOUCH ? t("点选装备") : t("按住 {0}，移动鼠标，松开装备", bindings.label("gearWheel")),
+    );
   }
   update({ snapshot, viewer: self }: HudFrame) {
     const free = Math.max(

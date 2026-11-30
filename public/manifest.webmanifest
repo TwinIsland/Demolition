@@ -1,0 +1,12 @@
+{
+  "name": "Demolition Front",
+  "short_name": "Demolition",
+  "description": "A first-person 3D demolition arena for up to four players.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#131b1d",
+  "theme_color": "#131b1d",
+  "icons": [{ "src": "assets/menu/insignia.png", "sizes": "256x256", "type": "image/png" }]
+}
