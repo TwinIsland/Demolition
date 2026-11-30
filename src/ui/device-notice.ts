@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { TOUCH } from "../input/touch";
+import { TOUCH, fillsScreen } from "../input/touch";
 import "./device-notice.css";
 
 /** The menu needs room; a touch screen brings its own controls and only has to be held sideways. */
@@ -49,4 +49,33 @@ export function mountDeviceNotice() {
   });
   for (const query of queries) query.addEventListener("change", sync);
   sync();
+}
+
+const INSTALL_HINT_KEY = "demolition-install-hint-seen";
+
+/**
+ * An iPhone's browser cannot put a page full screen, but a page added to the home screen opens
+ * without the browser's bars. Says so once, on a touch device with no full screen of its own.
+ */
+export function mountInstallHint() {
+  if (!TOUCH || document.fullscreenEnabled || fillsScreen()) return;
+  try {
+    if (localStorage.getItem(INSTALL_HINT_KEY) === "1") return;
+  } catch {}
+  const hint = document.createElement("aside");
+  hint.id = "install-hint";
+  hint.setAttribute("role", "status");
+  hint.innerHTML = `<p><strong></strong><span></span></p><button type="button"></button>`;
+  hint.querySelector("strong")!.textContent = t("想要全屏游玩？");
+  hint.querySelector("span")!.textContent = t(
+    "点浏览器的“分享”按钮，选择“添加到主屏幕”，再从主屏幕图标打开。",
+  );
+  hint.querySelector("button")!.textContent = t("知道了");
+  hint.querySelector("button")!.addEventListener("click", () => {
+    hint.remove();
+    try {
+      localStorage.setItem(INSTALL_HINT_KEY, "1");
+    } catch {}
+  });
+  document.body.append(hint);
 }

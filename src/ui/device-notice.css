@@ -66,3 +66,44 @@
     opacity: 0;
   }
 }
+
+/* One-time advice on an iPhone: add the page to the home screen to play full screen. */
+#install-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: calc(var(--z-loading) + 9);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(560px, calc(100% - 32px));
+  padding: 12px 14px 12px 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold-400);
+  background: #10181af2;
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  animation: device-notice-in var(--duration-slow) var(--ease-emphasized);
+}
+#install-hint p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+#install-hint strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-strong);
+}
+#install-hint button {
+  flex: none;
+  padding: 10px 16px;
+  border: 1px solid var(--line-bright);
+  background: var(--surface-3);
+  color: var(--text-soft);
+  font: 600 13px/1 var(--font-ui);
+}

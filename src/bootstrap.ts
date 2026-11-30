@@ -1,11 +1,13 @@
 import { loadCatalog } from "./modules/catalog.browser";
-import { mountDeviceNotice } from "./ui/device-notice";
+import { mountDeviceNotice, mountInstallHint } from "./ui/device-notice";
 import { loading } from "./ui/loading";
-import { fitTouchViewport } from "./input/touch";
+import { fitTouchViewport, holdFullscreen } from "./input/touch";
 
 fitTouchViewport();
+holdFullscreen();
 
 mountDeviceNotice();
+mountInstallHint();
 
 void loadCatalog()
   .then(() => import("./main"))

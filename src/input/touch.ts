@@ -43,3 +43,51 @@ export function fitTouchViewport() {
     setTimeout(fit, 250);
   });
 }
+
+/** `ScreenOrientation.lock` is missing from the DOM typings and from some browsers. */
+type OrientationLock = ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
+
+/** True when the page already fills the screen: installed to the home screen, or full screen. */
+export const fillsScreen = () =>
+  !!document.fullscreenElement ||
+  matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/** Full screen and held sideways, as far as this browser allows. Needs a tap to be under way. */
+export async function enterFullscreen() {
+  if (!document.fullscreenEnabled || fillsScreen()) return;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    await (screen.orientation as OrientationLock).lock?.("landscape");
+  } catch {
+    // Refused, or the orientation cannot be locked here: the game plays on as it was.
+  }
+}
+
+/**
+ * A phone's browser bars take a fifth of a sideways screen, so on a touch device the game goes
+ * full screen the way a video does: on the first tap, and again on a tap that starts playing if
+ * the browser has dropped out of it since. The full screen button still leaves it for good.
+ */
+export function holdFullscreen() {
+  if (!TOUCH || !document.fullscreenEnabled) return;
+  const STARTS = "#start, #room-confirm, #deploy, #resume, [data-story]";
+  let first = true,
+    declined = false;
+  addEventListener(
+    "click",
+    (event) => {
+      const target = event.target instanceof Element ? event.target : undefined;
+      if (target?.closest("#fullscreen")) {
+        // The button's own handler toggles; leaving full screen through it is a choice to keep.
+        declined = !!document.fullscreenElement;
+        first = false;
+        return;
+      }
+      if (declined || !(first || target?.closest(STARTS))) return;
+      first = false;
+      void enterFullscreen();
+    },
+    true,
+  );
+}
