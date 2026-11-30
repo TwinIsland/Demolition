@@ -147,10 +147,12 @@ function inscriptionGeometry() {
 const MARGIN = 7;
 const CELL = 40;
 /** The colours of the ground, picked to sit beside the packs' own greens and browns. */
-const GRASS = "#84b455";
-const ROAD = "#d2b078";
-const ROAD_EDGE = "#b08e58";
-const COBBLE = ["#b9b6ab", "#c7c4b8", "#a9a69c", "#bfbbaf"];
+// Kept in the middle of the range, and the lawn a little grey: the blast paths are drawn in
+// bright green, red, amber and violet, and have to be the most vivid thing on the ground.
+const GRASS = "#6c9549";
+const ROAD = "#b2915f";
+const ROAD_EDGE = "#8c6f45";
+const COBBLE = ["#98958b", "#a4a197", "#8a887f", "#9d998f"];
 const EARTH = "#8a6240";
 
 /**
@@ -194,7 +196,7 @@ function paintGround(map: MapDefinition, size: number) {
       y = hash(i, 2, 202) * canvas.height,
       r = (0.5 + hash(i, 3, 203) * 1.4) * CELL;
     const patch = g.createRadialGradient(x, y, 0, x, y, r);
-    patch.addColorStop(0, hash(i, 4, 204) < 0.5 ? "rgba(160,205,105,0.22)" : "rgba(88,140,62,0.2)");
+    patch.addColorStop(0, hash(i, 4, 204) < 0.5 ? "rgba(138,180,92,0.2)" : "rgba(70,116,52,0.2)");
     patch.addColorStop(1, "rgba(120,170,80,0)");
     g.fillStyle = patch;
     g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -203,7 +205,7 @@ function paintGround(map: MapDefinition, size: number) {
   for (let i = 0; i < span * span * 5; i++) {
     const x = hash(i, 5, 205) * canvas.width,
       y = hash(i, 6, 206) * canvas.height;
-    g.strokeStyle = hash(i, 7, 207) < 0.5 ? "rgba(168,210,112,0.5)" : "rgba(92,146,66,0.45)";
+    g.strokeStyle = hash(i, 7, 207) < 0.5 ? "rgba(146,186,98,0.45)" : "rgba(74,122,54,0.45)";
     g.lineWidth = 1.6;
     g.beginPath();
     g.moveTo(x, y);
@@ -271,7 +273,7 @@ function paintGround(map: MapDefinition, size: number) {
     for (let x = -reach; x < size + reach; x++) {
       if (!stone(x, z) || plaza(x, z)) continue;
       for (let i = 0; i < 5; i++) {
-        g.fillStyle = hash(x, z, 220 + i) < 0.5 ? "rgba(150,118,70,0.55)" : "rgba(236,214,160,0.6)";
+        g.fillStyle = hash(x, z, 220 + i) < 0.5 ? "rgba(126,98,58,0.55)" : "rgba(206,184,134,0.6)";
         g.beginPath();
         g.arc(
           at(x) + (hash(x, z, 230 + i) - 0.5) * CELL * 0.5,
@@ -285,7 +287,7 @@ function paintGround(map: MapDefinition, size: number) {
     }
 
   // The plaza: a bed of mortar under four rows of cobbles to a cell, every other row shifted.
-  g.fillStyle = "#8f8c82";
+  g.fillStyle = "#757268";
   for (let z = 0; z < size; z++)
     for (let x = 0; x < size; x++)
       if (plaza(x, z)) {

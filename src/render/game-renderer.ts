@@ -288,11 +288,10 @@ export class GameRenderer {
     this.arena = new Arena(this.models, state);
     this.scene.add(this.arena.root);
     this.environment.shadowCoverage((state.size * TILE_SIZE) / 2 + 2);
-    this.weather.applyMap(
-      MAPS.find((map) => map.id === state.mapId)!,
-      state.tiles,
-      this.arena.root,
-    );
+    const map = MAPS.find((entry) => entry.id === state.mapId)!;
+    this.weather.applyMap(map, state.tiles, this.arena.root);
+    // The village's lawn and sand roads are as bright and as coloured as the blast paths.
+    this.overlays.plated = map.theme === "village";
     this.weather.setWorkLamps(this.arena.workLamps() ?? []);
     this.seed = state.seed;
     this.mapId = state.mapId;

@@ -79,8 +79,11 @@ export const JUNGLE_RAIN_SKY: SkyLook = {
 export const SPRING_MORNING: SkyLook = {
   sky: "./assets/sky.hdr",
   backgroundIntensity: 0.85,
-  environmentIntensity: 0.7,
-  sun: { color: "#fff0d6", intensity: 2.9, from: [34, 40, 30] },
-  fill: { sky: "#cfe2f4", ground: "#6f7a52", intensity: 0.5 },
+  // The sky stays bright, the ground does not: at full strength the lawn and the sand roads sat
+  // near the top of the tone curve and the blast paths had nothing left to stand out against.
+  // Less fill than sun also deepens the shadows.
+  environmentIntensity: 0.5,
+  sun: { color: "#fff0d6", intensity: 2.3, from: [34, 40, 30] },
+  fill: { sky: "#cfe2f4", ground: "#6f7a52", intensity: 0.36 },
   fog: { color: "#c3d2dc", density: 0.0036 },
 };

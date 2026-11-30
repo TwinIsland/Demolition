@@ -11,13 +11,35 @@ const FLASH = new THREE.Color("#ffffff");
 /** Texture slot and tint of a concealed charge's path, which only its owner is shown. */
 const VEIL_TEXTURE = 3;
 const VEIL_COLOR = "#b98cff";
+/** How dark the plate under a path is on a sunlit map, and how much more solid the path is drawn there. */
+const PLATE_OPACITY = 0.5;
+const PLATE_BOOST = 0.24;
 
 /** One instanced warning mesh per bomb, with gentle independent pulse and team tint. */
 export class DangerOverlays {
   private entries = new Map<
     number,
-    { mesh: THREE.InstancedMesh; material: THREE.MeshBasicMaterial; cell: string }
+    {
+      mesh: THREE.InstancedMesh;
+      material: THREE.MeshBasicMaterial;
+      plate?: THREE.InstancedMesh;
+      cell: string;
+    }
   >();
+  /**
+   * On ground that is bright and coloured like the warnings themselves (a sunlit lawn under a
+   * green path, a sand road under an orange one), a thin tinted tile disappears. There each path
+   * lies on a dark plate and is drawn more solid. Set per map, before the next `sync`.
+   */
+  plated = false;
+  private plateMaterial = new THREE.MeshBasicMaterial({
+    color: "#0b1016",
+    transparent: true,
+    opacity: PLATE_OPACITY,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
   private geometry = new THREE.PlaneGeometry(2.32, 2.32);
   private textures: THREE.Texture[];
   private storyTexture: THREE.Texture;
@@ -49,18 +71,24 @@ export class DangerOverlays {
    * program whenever no bomb is down. These hold it, and upload the four path textures.
    */
   warmObjects(): THREE.Object3D[] {
-    return [false, true].flatMap((story) =>
-      this.textures.map(
-        (_, tier) => new THREE.InstancedMesh(this.geometry, standIn(this.material(tier, story)), 1),
+    return [
+      ...[false, true].flatMap((story) =>
+        this.textures.map(
+          (_, tier) => new THREE.InstancedMesh(this.geometry, standIn(this.material(tier, story)), 1),
+        ),
       ),
-    );
+      new THREE.InstancedMesh(this.geometry, this.plateMaterial, 1),
+    ];
+  }
+  private drop(entry: { mesh: THREE.InstancedMesh; material: THREE.Material; plate?: THREE.InstancedMesh }) {
+    entry.mesh.removeFromParent();
+    entry.mesh.dispose();
+    entry.material.dispose();
+    entry.plate?.removeFromParent();
+    entry.plate?.dispose();
   }
   clear() {
-    for (const entry of this.entries.values()) {
-      entry.mesh.removeFromParent();
-      entry.mesh.dispose();
-      entry.material.dispose();
-    }
+    for (const entry of this.entries.values()) this.drop(entry);
     this.entries.clear();
     this.signature = "";
   }
@@ -73,9 +101,7 @@ export class DangerOverlays {
       const live = new Map(bombs.map((b) => [b.id, cellKey(b)]));
       for (const [id, entry] of this.entries)
         if (live.get(id) !== entry.cell || mapChanged) {
-          entry.mesh.removeFromParent();
-          entry.mesh.dispose();
-          entry.material.dispose();
+          this.drop(entry);
           this.entries.delete(id);
         }
       for (const bomb of bombs)
@@ -83,6 +109,11 @@ export class DangerOverlays {
           const cells = blastCells(state, bomb),
             tier = bomb.concealed ? VEIL_TEXTURE : powerTier(bomb.power ?? 70);
           const material = this.material(tier, !!state.story);
+          // The story's own tiles carry their plate in the drawing.
+          const plate =
+            this.plated && !state.story
+              ? new THREE.InstancedMesh(this.geometry, this.plateMaterial, cells.length)
+              : undefined;
           const mesh = new THREE.InstancedMesh(this.geometry, material, cells.length),
             matrix = new THREE.Matrix4(),
             rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -97,11 +128,18 @@ export class DangerOverlays {
               new THREE.Vector3(1, 1, 1),
             );
             mesh.setMatrixAt(index, matrix);
+            plate?.setMatrixAt(index, matrix);
           });
           mesh.instanceMatrix.needsUpdate = true;
           mesh.computeBoundingSphere();
+          if (plate) {
+            plate.instanceMatrix.needsUpdate = true;
+            plate.computeBoundingSphere();
+            plate.renderOrder = 1;
+            this.parent.add(plate);
+          }
           this.parent.add(mesh);
-          this.entries.set(bomb.id, { mesh, material, cell: cellKey(bomb) });
+          this.entries.set(bomb.id, { mesh, material, plate, cell: cellKey(bomb) });
         }
       this.signature = signature;
     }
@@ -127,12 +165,16 @@ export class DangerOverlays {
         1,
         state.story
           ? 0.84 + 0.08 * wave + 0.08 * final
-          : 0.42 + 0.2 * final + (0.14 + 0.05 * w.progress + 0.22 * final) * wave,
+          : (entry.plate ? PLATE_BOOST : 0) +
+              0.42 +
+              0.2 * final +
+              (0.14 + 0.05 * w.progress + 0.22 * final) * wave,
       );
     }
   }
   dispose() {
     this.clear();
+    this.plateMaterial.dispose();
     this.geometry.dispose();
     this.textures.forEach((t) => t.dispose());
     this.storyTexture.dispose();
